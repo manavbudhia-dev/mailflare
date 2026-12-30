@@ -1,0 +1,53 @@
+{
+	"expo": {
+		"name": "Mailflare",
+		"slug": "mailflare-android",
+		"version": "1.0.0",
+		"orientation": "default",
+		"icon": "./assets/icon.png",
+		"userInterfaceStyle": "automatic",
+		"platforms": [
+			"android",
+			"web"
+		],
+		"backgroundColor": "#f6f8fc",
+		"android": {
+			"package": "in.zealcoder.mailflare",
+			"versionCode": 1,
+			"allowBackup": false,
+			"softwareKeyboardLayoutMode": "resize",
+			"predictiveBackGestureEnabled": false,
+			"adaptiveIcon": {
+				"backgroundColor": "#ffffff",
+				"foregroundImage": "./assets/icon-foreground.png",
+				"monochromeImage": "./assets/icon-monochrome.png"
+			},
+			"blockedPermissions": [
+				"android.permission.SYSTEM_ALERT_WINDOW",
+				"android.permission.READ_EXTERNAL_STORAGE",
+				"android.permission.WRITE_EXTERNAL_STORAGE"
+			]
+		},
+		"plugins": [
+			"expo-secure-store",
+			"expo-background-task",
+			"expo-sharing",
+			[
+				"expo-notifications",
+				{
+					"icon": "./assets/notification.png",
+					"color": "#0b57d0"
+				}
+			],
+			[
+				"expo-build-properties",
+				{
+					"android": {
+						"usesCleartextTraffic": false,
+						"enableMinifyInReleaseBuilds": true
+					}
+				}
+			]
+		]
+	}
+}

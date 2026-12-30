@@ -148,6 +148,7 @@ const lintConfig = {
     "typescript/triple-slash-reference": "error"
   },
   "ignorePatterns": [
+    "mobile/**",
     ".next/**",
     ".next-node/**",
     ".vinext/**",

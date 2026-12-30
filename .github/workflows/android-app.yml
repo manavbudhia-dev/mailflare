@@ -1,0 +1,74 @@
+name: Android app
+
+on:
+  push:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-app
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Android only installs an update whose version code went up.
+      - name: Set the version code
+        run: |
+          node -e 'const f="app.json",c=JSON.parse(require("fs").readFileSync(f));c.expo.android.versionCode=Number(process.env.GITHUB_RUN_NUMBER);require("fs").writeFileSync(f,JSON.stringify(c,null,"\t"))'
+      - run: npx expo prebuild --platform android --no-install
+        env:
+          CI: "1"
+      - name: Build the APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      # With the four ANDROID_* secrets set, the APK is signed with your own key
+      # instead of the public debug key.
+      - name: Sign with your own key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk mailflare.apk
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD mailflare.apk
+          fi
+          "$tools/apksigner" verify --print-certs mailflare.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mailflare-apk
+          path: mobile/mailflare.apk
+      - name: Publish for phones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --prerelease --target "$GITHUB_SHA" --title "Mailflare for Android" --notes "Latest build. Open mailflare.apk on your phone to install or update."
+          gh release upload android-latest mailflare.apk --clobber
